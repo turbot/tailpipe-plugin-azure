@@ -110,7 +110,7 @@ func (s *AzureBlobStorageSource) DownloadArtifact(ctx context.Context, info *typ
 	if err != nil {
 		return fmt.Errorf("failed to download blob: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	// Get the size of the object
 	size := typehelpers.Int64Value(resp.ContentLength)
@@ -119,7 +119,7 @@ func (s *AzureBlobStorageSource) DownloadArtifact(ctx context.Context, info *typ
 	if err != nil {
 		return fmt.Errorf("failed to create file, %w", err)
 	}
-	defer outFile.Close()
+	defer func() { _ = outFile.Close() }()
 
 	if _, err = io.Copy(outFile, resp.Body); err != nil {
 		return fmt.Errorf("failed to write file, %w", err)
