@@ -180,7 +180,7 @@ require (
 	github.com/tklauser/numcpus v0.12.0 // indirect
 	github.com/tkrajina/go-reflector v0.5.8 // indirect
 	github.com/turbot/pipes-sdk-go v0.16.1 // indirect
-	github.com/turbot/terraform-components v0.0.0-20231213122222-1f3526cab7a7 // indirect
+	github.com/turbot/terraform-components v0.1.0 // indirect
 	github.com/ulikunitz/xz v0.5.18 // indirect
 	github.com/xlab/treeprint v1.2.0 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
