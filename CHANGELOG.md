@@ -1,3 +1,7 @@
+## [0.6.4] - 2026-12-08
+
+- Recompiled plugin with tailpipe-plugin-sdk v0.10.1 and Go 1.26. (#140)
+
 ## v0.6.3 [2025-09-26]
 
 _Dependencies_
