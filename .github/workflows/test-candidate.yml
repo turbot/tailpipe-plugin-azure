@@ -41,8 +41,14 @@ jobs:
       - name: Test
         run: go test ./...
 
-      # The snapshot is what the tag's publish builds, without publishing it: the same goreleaser config, built with cgo off by the
-      # Go version go.mod's `toolchain` line pins (setup-go installs it above). The plugin is pure Go, so it needs no C cross-compile image.
+      # The snapshot is what the tag's publish builds, without publishing it: the same goreleaser config, built with cgo off. The publish
+      # installs Go 1.26.10 with setup-go (turbot/steampipe-workflows registry-publish-ghcr.yml), which sets GOTOOLCHAIN=local, so this
+      # does too, and the build must reach go.mod's `toolchain` version through .goreleaser.yml, as the release does.
+      - name: Set up the Go the publish installs
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.10
+
       - name: Build a snapshot, publishing nothing
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
