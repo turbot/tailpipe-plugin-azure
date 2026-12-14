@@ -1,4 +1,7 @@
-# This is an example goreleaser.yaml file with some sane defaults.
+# Every build is pure Go: cgo is off, so the Linux binaries are static and run on any Linux whatever its glibc.
+# The Go version is the one go.mod's `toolchain` line pins (checked by .github/scripts/check-release-build.sh). The shared publish
+# workflow installs its own Go with setup-go, which sets GOTOOLCHAIN=local and so ignores that line; GOTOOLCHAIN=auto on each build
+# lets the go command switch to the pinned toolchain, so the release is built with the version this repo pins.
 # Make sure to check the documentation at http://goreleaser.com
 before:
   hooks:
@@ -11,8 +14,8 @@ builds:
     goarch:
       - amd64
     env:
-      - CC=o64-clang
-      - CXX=o64-clang++
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=auto
     flags:
       - -tags=netgo
     ldflags:
@@ -25,8 +28,8 @@ builds:
     goarch:
       - arm64
     env:
-      - CC=oa64-clang
-      - CXX=oa64-clang++
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=auto
     flags:
       - -tags=netgo
     ldflags:
@@ -39,8 +42,8 @@ builds:
     goarch:
       - arm64
     env:
-      - CC=aarch64-linux-gnu-gcc
-      - CXX=aarch64-linux-gnu-g++
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=auto
     flags:
       - -tags=netgo
     ldflags:
@@ -53,8 +56,8 @@ builds:
     goarch:
       - amd64
     env:
-      - CC=x86_64-linux-gnu-gcc
-      - CXX=x86_64-linux-gnu-g++
+      - CGO_ENABLED=0
+      - GOTOOLCHAIN=auto
     flags:
       - -tags=netgo
     ldflags:

@@ -41,18 +41,24 @@ jobs:
       - name: Test
         run: go test ./...
 
-      # The snapshot is what the tag's publish builds, without publishing it. A tailpipe plugin links DuckDB through CGO, so it
-      # builds in the same pinned goreleaser-cross image the shared publish workflow uses.
+      # The snapshot is what the tag's publish builds, without publishing it: the same goreleaser config, built with cgo off. The publish
+      # installs Go 1.26.10 with setup-go (turbot/steampipe-workflows registry-publish-ghcr.yml), which sets GOTOOLCHAIN=local, so this
+      # does too, and the build must reach go.mod's `toolchain` version through .goreleaser.yml, as the release does.
+      - name: Set up the Go the publish installs
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.26.10
+
       - name: Build a snapshot, publishing nothing
-        run: |
-          docker run \
-            --rm \
-            -e CGO_ENABLED=1 \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$PWD":/go/src/plugin \
-            -w /go/src/plugin \
-            ghcr.io/goreleaser/goreleaser-cross@sha256:e76ed3b998f05e4599445e674b6190d037e5550ebd60894b8ab9a152e665976c \
-            release --clean --snapshot --skip=publish --skip=validate --timeout=60m
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: release --clean --snapshot --skip=publish --skip=validate --timeout=60m
+
+      # The release gate: the Linux binaries are static, every binary is built with cgo off and with the pinned Go version, and that
+      # version is the newest patch of its Go line today. A failure here stops the release before anything is tagged or published.
+      - name: Check the release binaries are static and built with the newest pinned Go
+        run: .github/scripts/check-release-build.sh --newest dist
 
       # Every step above failed the job on a failure, so reaching here means the build, the tests and the snapshot passed. The record
       # judges a plugin by this run's `results` artifact. A snapshot makes the checksums file `.goreleaser.yml` names (here
