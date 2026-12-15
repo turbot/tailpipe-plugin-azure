@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestJoinPathEntries(t *testing.T) {
@@ -106,5 +107,37 @@ func TestGetSubscriptionIDFromCLINew_IgnoresProgramsInWorkingDir(t *testing.T) {
 	}
 	if got != "11111111-2222-3333-4444-555555555555" {
 		t.Fatalf("subscription id = %q", got)
+	}
+}
+
+// az runs python as a child; a hung child must not outlive the timeout.
+func TestGetSubscriptionIDFromCLINew_TimesOutWithHungChild(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("covers the unix az entry script")
+	}
+	if _, err := os.Stat("/bin/sleep"); err != nil {
+		t.Skip("no /bin/sleep")
+	}
+
+	bin := t.TempDir()
+	// the child is not exec'd, so it outlives the killed script and keeps the output pipe open
+	az := "#!/bin/sh\n/bin/sleep 15\necho '{\"id\": \"x\"}'\n"
+	if err := os.WriteFile(filepath.Join(bin, "az"), []byte(az), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	t.Setenv("AzureCLIPath", "")
+
+	oldTimeout, oldDelay := azureCLITimeout, azureCLIWaitDelay
+	azureCLITimeout, azureCLIWaitDelay = 500*time.Millisecond, 500*time.Millisecond
+	t.Cleanup(func() { azureCLITimeout, azureCLIWaitDelay = oldTimeout, oldDelay })
+
+	start := time.Now()
+	_, err := getSubscriptionIDFromCLINew()
+	if err == nil {
+		t.Fatal("expected an error from the timed-out Azure CLI")
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("returned after %s, long after the %s timeout", elapsed, azureCLITimeout)
 	}
 }

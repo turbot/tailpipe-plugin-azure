@@ -172,7 +172,12 @@ func (c *AzureConnection) getConfigOrEnv(configValue *string, env string) string
 }
 
 // azureCLITimeout bounds how long the Azure CLI may take to report the account.
-const azureCLITimeout = 30 * time.Second
+// azureCLIWaitDelay is how long after that the call waits for the CLI's output pipes to close:
+// az runs python as a child, which the timeout does not kill and which keeps the pipes open.
+var (
+	azureCLITimeout   = 30 * time.Second
+	azureCLIWaitDelay = 2 * time.Second
+)
 
 // joinPathEntries joins the non-empty entries of a PATH list. An empty entry in
 // PATH means the current directory, so it is never produced.
@@ -218,6 +223,7 @@ func newAzureCLICommand(ctx context.Context) (*exec.Cmd, error) {
 		cliCmd.Dir = "/bin"
 	}
 	cliCmd.Args = append(cliCmd.Args, "account", "show", "-o", "json")
+	cliCmd.WaitDelay = azureCLIWaitDelay
 
 	return cliCmd, nil
 }
