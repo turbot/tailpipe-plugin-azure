@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"context"
 	"crypto"
 	"crypto/x509"
 	"encoding/json"
@@ -10,6 +11,8 @@ import (
 	"os/exec"
 	"runtime"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/arm/policy"
@@ -168,25 +171,66 @@ func (c *AzureConnection) getConfigOrEnv(configValue *string, env string) string
 	return os.Getenv(env)
 }
 
-// getSubscriptionIDFromCLINew executes Azure CLI to get the subscription ID.
-func getSubscriptionIDFromCLINew() (string, error) {
-	const azureCLIPath = "AzureCLIPath"
+// azureCLITimeout bounds how long the Azure CLI may take to report the account.
+const azureCLITimeout = 30 * time.Second
 
-	azureCLIDefaultPathWindows := fmt.Sprintf("%s\\Microsoft SDKs\\Azure\\CLI2\\wbin; %s\\Microsoft SDKs\\Azure\\CLI2\\wbin", os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"))
-	const azureCLIDefaultPath = "/bin:/sbin:/usr/bin:/usr/local/bin"
+// joinPathEntries joins the non-empty entries of a PATH list. An empty entry in
+// PATH means the current directory, so it is never produced.
+func joinPathEntries(sep string, entries ...string) string {
+	var kept []string
+	for _, entry := range entries {
+		for _, part := range strings.Split(entry, sep) {
+			if part != "" {
+				kept = append(kept, part)
+			}
+		}
+	}
+	return strings.Join(kept, sep)
+}
+
+// newAzureCLICommand builds the command that asks the Azure CLI for the current account.
+//
+// The child's PATH holds only non-empty entries (an empty entry is the current directory, so
+// programs the az script looks up by name would be taken from the folder the user ran tailpipe
+// in), and it starts in a fixed system folder, not the plugin's working directory.
+func newAzureCLICommand(ctx context.Context) (*exec.Cmd, error) {
+	const azureCLIPath = "AzureCLIPath"
 
 	var cliCmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cliCmd = exec.Command(fmt.Sprintf("%s\\system32\\cmd.exe", os.Getenv("windir")))
-		cliCmd.Env = os.Environ()
-		cliCmd.Env = append(cliCmd.Env, fmt.Sprintf("PATH=%s;%s", os.Getenv(azureCLIPath), azureCLIDefaultPathWindows))
-		cliCmd.Args = append(cliCmd.Args, "/c", "az")
+		azureCLIDefaultPathWindows := fmt.Sprintf("%s\\Microsoft SDKs\\Azure\\CLI2\\wbin;%s\\Microsoft SDKs\\Azure\\CLI2\\wbin", os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"))
+
+		cliCmd = exec.CommandContext(ctx, fmt.Sprintf("%s\\system32\\cmd.exe", os.Getenv("windir")), "/c", "az")
+		cliCmd.Env = append(os.Environ(), "PATH="+joinPathEntries(";", os.Getenv(azureCLIPath), azureCLIDefaultPathWindows))
+
+		cliCmd.Dir = os.Getenv("SYSTEMROOT")
+		if cliCmd.Dir == "" {
+			cliCmd.Dir = os.Getenv("windir")
+		}
+		if cliCmd.Dir == "" {
+			return nil, fmt.Errorf("cannot run the Azure CLI: neither SYSTEMROOT nor windir is set")
+		}
 	} else {
-		cliCmd = exec.Command("az")
-		cliCmd.Env = os.Environ()
-		cliCmd.Env = append(cliCmd.Env, fmt.Sprintf("PATH=%s:%s", os.Getenv(azureCLIPath), azureCLIDefaultPath))
+		const azureCLIDefaultPath = "/bin:/sbin:/usr/bin:/usr/local/bin"
+
+		cliCmd = exec.CommandContext(ctx, "az")
+		cliCmd.Env = append(os.Environ(), "PATH="+joinPathEntries(":", os.Getenv(azureCLIPath), azureCLIDefaultPath))
+		cliCmd.Dir = "/bin"
 	}
 	cliCmd.Args = append(cliCmd.Args, "account", "show", "-o", "json")
+
+	return cliCmd, nil
+}
+
+// getSubscriptionIDFromCLINew executes Azure CLI to get the subscription ID.
+func getSubscriptionIDFromCLINew() (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), azureCLITimeout)
+	defer cancel()
+
+	cliCmd, err := newAzureCLICommand(ctx)
+	if err != nil {
+		return "", err
+	}
 
 	var stderr bytes.Buffer
 	cliCmd.Stderr = &stderr
