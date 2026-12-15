@@ -80,7 +80,7 @@ With no credential configured the plugin runs `az account show -o json` to learn
 - **Control:** `registry-publish.yml` passes no secret, uses only the job's own `GITHUB_TOKEN` with `packages: write`, and pins the shared workflow to a commit. `test-pr.yml` and `test-candidate.yml` build and test with `contents: read` and no secret, and `test-candidate.yml` publishes nothing.
 - **Control:** third-party actions in the test workflows are pinned to a commit. `go.mod` pins the Go toolchain and `.github/scripts/check-release-build.sh` fails the pull request and release-candidate builds made with another version, with cgo on or not static; the published build is made by the central workflow.
 - **`shipyard-pr.yml`** runs on `pull_request_target`, `issue_comment` (only a comment that starts with `/`, on a pull request) and manual dispatch. It runs in the base repo's context with `pull-requests`, `issues`, `statuses`, `actions` and `id-token` write and `contents: read`, and it passes no secret. Whether it ever runs a fork's code is decided in the central `pr.yml`; this repo's copy only calls it.
-- **Control:** `stale.yml` and `sync-labels.yml` call `turbot/steampipe-workflows` with a token whose scopes the job names, and no secret.
+- **Control:** `stale.yml` and `sync-labels.yml` call `turbot/steampipe-workflows` with a token whose scopes the workflow names, and no secret.
 - **Known limit:** `shipyard-release.yml` and `shipyard-pr.yml` use `turbot/shipyard-workflows@v0`, and `stale.yml` and `sync-labels.yml` use `steampipe-workflows@main`. Both are moving refs that their owner can change, so trust in them rests on those repos.
 
 ## Known gaps
