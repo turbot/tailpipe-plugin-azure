@@ -46,10 +46,31 @@ jobs:
           version: v2.15.0
           args: --timeout=20m
 
+  release-build:
+    name: release build is static
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Go the shared publish workflow installs (turbot/steampipe-workflows registry-publish-ghcr.yml). setup-go sets GOTOOLCHAIN=local,
+      # so the build must reach the toolchain line's version through .goreleaser.yml, as the release does.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.26.10
+      # Builds what a release builds, with the repo's own goreleaser config, then fails a change that would make a Linux binary
+      # not static, build any binary with cgo on, or build with a Go version other than the one go.mod's `toolchain` line pins.
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: build --snapshot --clean
+      - run: .github/scripts/check-release-build.sh dist
+
   test-pr:
     name: test-pr
     if: always()
-    needs: [test, lint]
+    needs: [test, lint, release-build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

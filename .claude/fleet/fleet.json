@@ -23,8 +23,16 @@
     ]
   },
   "chores": {
-    "security-audit": { "off": true },
-    "secret-scan": { "off": true },
-    "dependabot-cant-fix": { "off": true }
+    "security-audit": {
+      "when": "tue week 3",
+      "areas": [
+        "Azure credential handling: client secret, certificate, password, managed identity and CLI sign-in (config/azure_connection.go)",
+        "Azure CLI subprocess and environment used to find the subscription (config/azure_connection.go)",
+        "blob storage downloads of log files to local disk (sources/blob_storage)",
+        "Activity Log API requests to Azure Monitor (sources/activity_log_api)",
+        "parsing of Azure log and cost records from outside (tables)"
+      ]
+    },
+    "secret-scan": { "off": true }
   }
 }

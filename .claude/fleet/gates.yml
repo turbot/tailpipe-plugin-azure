@@ -1,8 +1,8 @@
 # What a change to the Tailpipe Azure plugin must run and show before an agent's PR counts as done.
 #
 # Left out on purpose:
-# - `GOOS=linux` on lint, which some Go repos set: the plugin links DuckDB through cgo, and a cross
-#   build cannot compile it, so lint would fail to type-check.
+# - `GOOS=linux` on lint, which some Go repos set: the plugin is pure Go (cgo off), so lint type-checks it the same
+#   on any OS, and a Linux-only pass would add nothing.
 # - Collecting from Azure: it needs real Azure accounts and credentials. The unit tests are the proof.
 
 ci_is_proof: false

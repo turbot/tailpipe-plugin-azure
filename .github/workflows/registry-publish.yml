@@ -10,6 +10,9 @@ on:
     tags:
       - "v*"
 
+# This run uses no Actions cache.
+cache-mode: none
+
 permissions:
   contents: read
   packages: write
@@ -20,4 +23,4 @@ jobs:
     with:
       releaseTimeout: 60m
       pipeling: tailpipe
-      useCgo: true
+      useCgo: false
