@@ -1,3 +1,7 @@
+## [0.7.0] - 2026-12-15
+
+- The Linux binaries are now static and need no glibc, so the plugin runs on RHEL 9, Amazon Linux 2023, Ubuntu 22.04 and Debian 12, and it is built with the pinned, newest-patch Go. (#160)
+
 ## [0.6.4] - 2026-12-08
 
 - Recompiled plugin with tailpipe-plugin-sdk v0.10.1 and Go 1.26. (#140)
