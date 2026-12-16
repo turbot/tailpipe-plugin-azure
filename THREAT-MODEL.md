@@ -2,7 +2,7 @@
 
 This is the threat model for the Tailpipe Azure plugin (`tailpipe-plugin-azure`). It names what the plugin protects, who can reach it from outside, and each boundary with the control that holds it. Keep it in step with the code: a change that adds or moves a boundary updates this file in the same pull request.
 
-Status is written as it stands on `develop`. A boundary with no control yet is listed under [Known gaps](#known-gaps), never described as protected.
+Status is written as it stands on `develop`: each control listed is one the code has today.
 
 ## What the plugin is
 
@@ -56,7 +56,7 @@ With no credential configured the plugin runs `az account show -o json` to learn
 `DownloadArtifact` in `sources/blob_storage` writes each blob to `TempDir/<blob name>`.
 
 - **Control:** the temp folder is created per collection by the SDK and removed when the source closes. The SDK walks the container and downloads a blob only when its name satisfies the partition's file layout.
-- **Known limit:** the plugin joins the name onto the folder with `path.Join` and does not itself check that the result is still inside it. See [Known gaps](#known-gaps).
+- **Control:** `DownloadArtifact` builds the path with `filepath.Join` and, before it reads the blob, refuses any name whose cleaned path is not inside the temp folder (a name with `..` segments, say). The refusal fails only that artifact.
 
 ### 4. Activity Log API responses
 
@@ -71,7 +71,7 @@ With no credential configured the plugin runs `az account show -o json` to learn
 `tables/activity_log` and `tables/cost_and_usage_actual` parse records that came from a container or an API: JSON for the Activity Log files, CSV and JSON `tags` for cost files.
 
 - **Control:** parsing uses `encoding/json` and `encoding/csv`, never `eval`, a template or a shell. A value is copied into a typed row field and never used as a path, a command or a query.
-- **Known limit:** the Activity Log file mapper dereferences `resourceId` without checking that it is present. A record missing it can panic the mapper. See [Known gaps](#known-gaps).
+- **Control:** `resourceId` is optional. The helpers that derive the resource group, provider, type and subscription from it return nil when it is absent, so a record without it maps with those fields empty and does not panic.
 
 ### 6. The release workflows and their secrets
 
@@ -82,13 +82,6 @@ With no credential configured the plugin runs `az account show -o json` to learn
 - **`shipyard-pr.yml`** runs on `pull_request_target`, `issue_comment` (only a comment that starts with `/`, on a pull request) and manual dispatch. It runs in the base repo's context with `pull-requests`, `issues`, `statuses`, `actions` and `id-token` write and `contents: read`, and it passes no secret. Whether it ever runs a fork's code is decided in the central `pr.yml`; this repo's copy only calls it.
 - **Control:** `stale.yml` and `sync-labels.yml` call `turbot/steampipe-workflows` with a token whose scopes the workflow names, and no secret.
 - **Known limit:** `shipyard-release.yml` and `shipyard-pr.yml` use `turbot/shipyard-workflows@v0`, and `stale.yml` and `sync-labels.yml` use `steampipe-workflows@main`. Both are moving refs that their owner can change, so trust in them rests on those repos.
-
-## Known gaps
-
-These have no control today. Each is a candidate for its own issue from the security audit (#163); remove a line here when its fix merges.
-
-- **Blob name escaping the temp folder.** `path.Join` resolves `..`, so a blob name that does is written outside the temp folder when the layout lets it through. It needs a check that the cleaned path is under `TempDir`.
-- **A record missing `resourceId`.** The Activity Log file mapper dereferences it, so one malformed record can panic the plugin. It needs a nil check and an error for that row.
 
 ## Keeping this current
 
