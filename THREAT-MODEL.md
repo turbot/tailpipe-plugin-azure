@@ -2,7 +2,7 @@
 
 This is the threat model for the Tailpipe Azure plugin (`tailpipe-plugin-azure`). It names what the plugin protects, who can reach it from outside, and each boundary with the control that holds it. Keep it in step with the code: a change that adds or moves a boundary updates this file in the same pull request.
 
-Status is written as it stands on `develop`. A control that is proposed but not merged says so, and a boundary with no control yet is listed under [Known gaps](#known-gaps), never described as protected.
+Status is written as it stands on `develop`. A boundary with no control yet is listed under [Known gaps](#known-gaps), never described as protected.
 
 ## What the plugin is
 
@@ -27,7 +27,7 @@ It runs with the privileges of the user who runs `tailpipe collect`. It does not
 
 - **Anyone who can write to a storage container being collected.** They control every blob name and every byte of every file the blob source reads. The plugin does not choose what is in the container.
 - **Azure API responses.** The Activity Log API, the identity endpoints and the blob service answer over TLS to a client that the Azure SDK builds. A response is trusted as coming from Azure and is not trusted as well formed.
-- **A person who can change the environment or the folder the user runs `tailpipe` from.** `PATH`, `AzureCLIPath` and the working folder reach the `az` subprocess.
+- **A person who can change the environment the user runs `tailpipe` in.** `PATH` and `AzureCLIPath` reach the `az` subprocess.
 - **A contributor with a pull request, or anyone who can comment on one.** The test workflows run with a read-only token and no secret. The Shipyard workflows run in the base repo's context on `pull_request_target` and on a `/` comment; see boundary 6.
 
 The connection config is written by the user and is trusted. It is not an outside input, but its secrets must not leave the process.
@@ -47,9 +47,9 @@ The connection config is written by the user and is trusted. It is not an outsid
 With no credential configured the plugin runs `az account show -o json` to learn the subscription (`getSubscriptionIDFromCLINew`).
 
 - **Control:** the arguments are fixed. Nothing from a blob, a response or a config value goes into them. On Linux and macOS the command runs with no shell; on Windows it runs through `cmd.exe /c az`, again with fixed arguments.
-- **Control (proposed, not yet on `develop`):** a fixed working folder and a PATH with no empty entry, so the lookup cannot run a program from the folder `tailpipe` was started in. Issue #164 tracks it and PR #166 carries it. Until that merges, the PATH the lookup builds can still hold an empty entry.
-- **Control (proposed, same PR):** a timeout, so a hung `az` cannot hold the collection.
-- **Known limit:** on Linux and macOS the plugin finds `az` by name on its own process's `PATH`, and `AzureCLIPath` only goes at the front of the PATH the `az` script then uses to find its helpers. On Windows `cmd.exe /c az` looks in its current folder before `PATH`. Whoever controls those inputs controls which program runs.
+- **Control:** the lookup runs from a fixed folder (`/bin`, or the Windows system folder) with a clean PATH that has no empty entry, so it cannot run a program from the folder `tailpipe` was started in.
+- **Control:** the lookup has a 30-second limit, so a hung `az` cannot hold the collection.
+- **Known limit:** on Linux and macOS the plugin finds `az` by name on its own process's `PATH`, and `AzureCLIPath` only goes at the front of the PATH the `az` script then uses to find its helpers. Whoever controls those inputs controls which program runs.
 
 ### 3. Blob names to local paths
 
@@ -89,7 +89,6 @@ These have no control today. Each is a candidate for its own issue from the secu
 
 - **Blob name escaping the temp folder.** `path.Join` resolves `..`, so a blob name that does is written outside the temp folder when the layout lets it through. It needs a check that the cleaned path is under `TempDir`.
 - **A record missing `resourceId`.** The Activity Log file mapper dereferences it, so one malformed record can panic the plugin. It needs a nil check and an error for that row.
-- **The `az` lookup** until PR #166 merges (boundary 2).
 
 ## Keeping this current
 
