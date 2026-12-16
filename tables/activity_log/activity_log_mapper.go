@@ -60,14 +60,14 @@ func (m *ActivityLogMapper) Map(_ context.Context, a any, _ ...mappers.MapOption
 			OperationID:          storageAccLog.CorrelationID, // Assuming OperationID ties to CorrelationID
 			OperationName:        storageAccLog.OperationName,
 			Properties:           &properties,
-			ResourceGroupName:    extractResourceGroup(*storageAccLog.ResourceID), // Extract from ResourceID
+			ResourceGroupName:    extractResourceGroup(storageAccLog.ResourceID), // Extract from ResourceID
 			ResourceID:           storageAccLog.ResourceID,
-			ResourceProviderName: extractResourceProvider(*storageAccLog.ResourceID), // Extract from ResourceID
-			ResourceType:         extractResourceType(*storageAccLog.ResourceID),     // Extract from ResourceID
+			ResourceProviderName: extractResourceProvider(storageAccLog.ResourceID), // Extract from ResourceID
+			ResourceType:         extractResourceType(storageAccLog.ResourceID),     // Extract from ResourceID
 			Status:               storageAccLog.ResultType,
 			SubStatus:            storageAccLog.ResultSignature,
 			SubmissionTimestamp:  storageAccLog.Time,
-			SubscriptionID:       extractSubscriptionID(*storageAccLog.ResourceID), // Extract from ResourceID
+			SubscriptionID:       extractSubscriptionID(storageAccLog.ResourceID), // Extract from ResourceID
 			TenantID:             storageAccLog.TenantID,
 			HttpRequest: &ActivityLogHttpRequest{
 				ClientIpAddress: storageAccLog.CallerIPAddress,
@@ -162,7 +162,13 @@ func (m *ActivityLogMapper) Map(_ context.Context, a any, _ ...mappers.MapOption
 	return &row, nil
 }
 
-func extractResourceGroup(resourceID string) *string {
+// The extract functions take the optional resourceId and return nil when it is absent,
+// so a record without one maps with those fields empty.
+func extractResourceGroup(resourceIDPtr *string) *string {
+	if resourceIDPtr == nil {
+		return nil
+	}
+	resourceID := *resourceIDPtr
 	// Extract Resource Group Name from the Resource ID
 	parts := strings.Split(resourceID, "/")
 	for i, part := range parts {
@@ -173,7 +179,11 @@ func extractResourceGroup(resourceID string) *string {
 	return nil
 }
 
-func extractResourceProvider(resourceID string) *string {
+func extractResourceProvider(resourceIDPtr *string) *string {
+	if resourceIDPtr == nil {
+		return nil
+	}
+	resourceID := *resourceIDPtr
 	// Extract Resource Provider Name from the Resource ID
 	parts := strings.Split(resourceID, "/")
 	for i, part := range parts {
@@ -184,7 +194,11 @@ func extractResourceProvider(resourceID string) *string {
 	return nil
 }
 
-func extractResourceType(resourceID string) *string {
+func extractResourceType(resourceIDPtr *string) *string {
+	if resourceIDPtr == nil {
+		return nil
+	}
+	resourceID := *resourceIDPtr
 	// Extract Resource Type from the Resource ID
 	parts := strings.Split(resourceID, "/")
 	for i := 0; i < len(parts)-1; i++ {
@@ -195,7 +209,11 @@ func extractResourceType(resourceID string) *string {
 	return nil
 }
 
-func extractSubscriptionID(resourceID string) *string {
+func extractSubscriptionID(resourceIDPtr *string) *string {
+	if resourceIDPtr == nil {
+		return nil
+	}
+	resourceID := *resourceIDPtr
 	// Extract Subscription ID from the Resource ID
 	parts := strings.Split(resourceID, "/")
 	for i, part := range parts {
