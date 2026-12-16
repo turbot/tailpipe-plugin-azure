@@ -49,7 +49,6 @@ With no credential configured the plugin runs `az account show -o json` to learn
 - **Control:** the arguments are fixed. Nothing from a blob, a response or a config value goes into them. On Linux and macOS the command runs with no shell; on Windows it runs through `cmd.exe /c az`, again with fixed arguments.
 - **Control:** the lookup runs from a fixed folder (`/bin`, or the Windows system folder) with a clean PATH that has no empty entry, so it cannot run a program from the folder `tailpipe` was started in.
 - **Control:** the lookup has a 30-second limit, so a hung `az` cannot hold the collection.
-- **Known limit:** on Linux and macOS the plugin finds `az` by name on its own process's `PATH`, and `AzureCLIPath` only goes at the front of the PATH the `az` script then uses to find its helpers. Whoever controls those inputs controls which program runs.
 
 ### 3. Blob names to local paths
 
@@ -64,7 +63,6 @@ With no credential configured the plugin runs `az account show -o json` to learn
 
 - **Control:** the filter holds only formatted timestamps from the host, never text from a response or the config. The range is limited to the 90 days the API allows.
 - **Control:** the subscription ID comes from the credential's config or `az`, and the client is built by `armmonitor` with the cloud chosen by `environment`.
-- **Known limit:** the loop reads `ID` and `EventTimestamp` of each event without a nil check, as the API always sets them.
 
 ### 5. The table mappers
 
@@ -81,7 +79,6 @@ With no credential configured the plugin runs `az account show -o json` to learn
 - **Control:** third-party actions in the test workflows are pinned to a commit. `go.mod` pins the Go toolchain and `.github/scripts/check-release-build.sh` fails the pull request and release-candidate builds made with another version, with cgo on or not static; the published build is made by the central workflow.
 - **`shipyard-pr.yml`** runs on `pull_request_target`, `issue_comment` (only a comment that starts with `/`, on a pull request) and manual dispatch. It runs in the base repo's context with `pull-requests`, `issues`, `statuses`, `actions` and `id-token` write and `contents: read`, and it passes no secret. Whether it ever runs a fork's code is decided in the central `pr.yml`; this repo's copy only calls it.
 - **Control:** `stale.yml` and `sync-labels.yml` call `turbot/steampipe-workflows` with a token whose scopes the workflow names, and no secret.
-- **Known limit:** `shipyard-release.yml` and `shipyard-pr.yml` use `turbot/shipyard-workflows@v0`, and `stale.yml` and `sync-labels.yml` use `steampipe-workflows@main`. Both are moving refs that their owner can change, so trust in them rests on those repos.
 
 ## Keeping this current
 
