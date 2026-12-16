@@ -8,7 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/storage/azblob"
@@ -99,10 +99,16 @@ func (s *AzureBlobStorageSource) DiscoverArtifacts(ctx context.Context) error {
 }
 
 func (s *AzureBlobStorageSource) DownloadArtifact(ctx context.Context, info *types.ArtifactInfo) error {
+	// blob names are chosen by whoever can write to the container, so refuse one that would land outside the temp dir
+	// before reading anything
+	localFilePath, err := localArtifactPath(s.TempDir, info.Name)
+	if err != nil {
+		return err
+	}
+
 	blobClient := s.client.NewBlobClient(info.Name)
 
-	localFilePath := path.Join(s.TempDir, info.Name)
-	if err := os.MkdirAll(path.Dir(localFilePath), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(localFilePath), 0755); err != nil {
 		return fmt.Errorf("failed to create directory for file, %w", err)
 	}
 
@@ -129,6 +135,17 @@ func (s *AzureBlobStorageSource) DownloadArtifact(ctx context.Context, info *typ
 	downloadInfo := types.NewDownloadedArtifactInfo(info, localFilePath, size)
 
 	return s.OnArtifactDownloaded(ctx, downloadInfo)
+}
+
+// localArtifactPath returns where the blob with the given name is written: its name joined to tempDir.
+// It returns an error when the cleaned path is not inside tempDir, as for a name with dot-dot segments.
+func localArtifactPath(tempDir, blobName string) (string, error) {
+	localFilePath := filepath.Join(tempDir, filepath.FromSlash(blobName))
+	rel, err := filepath.Rel(tempDir, localFilePath)
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return "", fmt.Errorf("refusing to download blob %q: its path is not inside the collection temp dir", blobName)
+	}
+	return localFilePath, nil
 }
 
 func (s *AzureBlobStorageSource) getClient(ctx context.Context, containerName string) (*container.Client, error) {
