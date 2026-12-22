@@ -1,3 +1,14 @@
+## [0.7.1] - 2026-12-22
+
+### Security
+
+- The Azure CLI fallback now runs `az` with a clean PATH, from a fixed folder, under a timeout. (#166)
+- A blob whose name climbs out of the collection temp dir is now refused instead of downloaded. Before, such a name was written wherever its dot-dot segments pointed. (#174)
+
+### Bug fixes
+
+- The plugin no longer panics on a storage-account activity log record that has no `resourceId`; those fields are left empty and the rest of the record is mapped. (#173)
+
 ## [0.7.0] - 2026-12-15
 
 - The Linux binaries are now static and need no glibc, so the plugin runs on RHEL 9, Amazon Linux 2023, Ubuntu 22.04 and Debian 12, and it is built with the pinned, newest-patch Go. (#160)
